@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_KR, Noto_Serif_KR } from "next/font/google";
+import { IBM_Plex_Sans_KR, Nanum_Gothic_Coding, Noto_Serif_KR } from "next/font/google";
 import { SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
@@ -17,6 +17,14 @@ const serif = Noto_Serif_KR({
   display: "swap",
 });
 
+// 한글이 영문 두 칸 너비라 별표의 표(┌─┐)가 줄이 맞는다.
+const mono = Nanum_Gothic_Coding({
+  variable: "--font-mono",
+  weight: ["400"],
+  preload: false,
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   title: "법령 길잡이",
   description:
@@ -25,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="ko" className={`${sans.variable} ${serif.variable} ${mono.variable}`}>
       <body>
         <SiteHeader />
         {children}

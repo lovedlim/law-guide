@@ -3,13 +3,37 @@
 
 export const LAW_MCP_URL = "https://www.law.go.kr/lawmcp";
 
-// 이 서비스가 쓰는 도구만 허용한다. 모두 읽기 전용이다.
+// 법제처 법령 MCP의 도구 24개. 모두 읽기 전용이다.
 export const ALLOWED_TOOLS = [
+  // 찾기
   "search_situation",
   "search_law_name",
+  "search_law_text",
+  "search_articles_in_law",
+  // 법령·조문
   "get_article",
+  "get_article_list",
+  "get_structure",
   "get_law_info",
+  "get_attached_form",
   "get_penalties",
+  // 시점·개정
+  "get_law_as_of_date",
+  "get_upcoming_changes",
+  "compare_law_versions",
+  // 체계
+  "get_three_tier_comparison",
+  "get_law_hierarchy",
+  // 판례
+  "search_precedent",
+  "get_precedent",
+  // 자치법규
+  "search_ordinances",
+  "get_ordinance",
+  "get_delegated_ordinances",
+  "check_ordinance_updates",
+  "compare_ordinance_with_law",
+  // 검증·용어
   "verify_citations",
   "explain_legal_term",
 ] as const;

@@ -5,8 +5,11 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "상황으로 찾기" },
+  { href: "/laws", label: "법령" },
+  { href: "/cases", label: "판례" },
+  { href: "/ordinances", label: "조례" },
   { href: "/verify", label: "AI 답변 검증" },
-  { href: "/terms", label: "법률 용어 풀이" },
+  { href: "/terms", label: "용어 풀이" },
 ];
 
 export function SiteHeader() {
