@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { ArticleView, type ArticleRef } from "@/components/ArticleView";
+import { ErrorNotice, RecentChips, ShareButton } from "@/components/ui";
+import { useRecent } from "@/lib/useLaw";
 import { law, parseDirectCitation, type SituationHit, type SituationResult } from "@/lib/client";
 
 const EXAMPLES: { q: string; terms?: string }[] = [
@@ -27,7 +29,17 @@ export function SituationSearch() {
   const [terms, setTerms] = useState("");
   const [results, setResults] = useState<Results>({ status: "idle" });
   const [shown, setShown] = useState(PAGE);
-  const [selected, setSelected] = useState<ArticleRef | null>(null);
+  const [selected, setSelectedState] = useState<ArticleRef | null>(null);
+  const [recent, addRecent, clearRecent] = useRecent("situation");
+
+  // 고른 조문을 주소(&art=법령명|조|가지)에 담아, 링크를 받은 사람도 같은 조문을 보게 한다.
+  function setSelected(ref: ArticleRef | null) {
+    setSelectedState(ref);
+    const url = new URL(window.location.href);
+    if (ref) url.searchParams.set("art", [ref.lawName, ref.no, ref.branch ?? ""].join("|").replace(/\|$/, ""));
+    else url.searchParams.delete("art");
+    window.history.replaceState(null, "", url);
+  }
 
   // 공유 가능한 주소: /?q=...
   // 공유 주소(/?q=...&t=...)로 들어오면 그 검색을 바로 실행한다.
@@ -35,19 +47,24 @@ export function SituationSearch() {
     const params = new URLSearchParams(window.location.search);
     const q = params.get("q")?.slice(0, 500);
     const t = params.get("t")?.slice(0, 60) ?? "";
+    const art = params.get("art")?.split("|");
     if (!q) return;
+    const prefer: ArticleRef | undefined =
+      art && art[0] && Number(art[1]) > 0 ? { lawName: art[0], no: Number(art[1]), branch: art[2] || undefined } : undefined;
     queueMicrotask(() => {
       setQuery(q);
       setTerms(t);
-      void run(q, t);
+      void run(q, t, prefer);
     });
-     
+    // 첫 진입 때 한 번만 실행한다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function run(q: string, t = "") {
+  async function run(q: string, t = "", prefer?: ArticleRef) {
     const text = q.trim();
     const termText = t.trim();
     if (!text) return;
+    addRecent(text);
     const url = new URL(window.location.href);
     url.searchParams.set("q", text);
     if (termText) url.searchParams.set("t", termText);
@@ -70,7 +87,11 @@ export function SituationSearch() {
       const data = await law<SituationResult>("search_situation", args);
       const hits = rerank(data.결과 ?? []);
       setResults({ status: "ok", query: text, terms: termText, hits });
-      if (hits[0]) setSelected(toRef(hits[0]));
+      if (prefer) {
+        // 공유 링크로 들어온 경우: 같은 조문이 결과에 있으면 그 결과의 식별자(시행본)를 쓴다.
+        const match = hits.find((h) => h.법령명 === prefer.lawName && Number(h.조문번호) === prefer.no && (h.가지번호 || undefined) === prefer.branch);
+        setSelected(match ? toRef(match) : prefer);
+      } else if (hits[0]) setSelected(toRef(hits[0]));
     } catch (e) {
       setResults({ status: "error", message: (e as Error).message });
     }
@@ -108,6 +129,15 @@ export function SituationSearch() {
             {results.status === "loading" ? "찾는 중…" : "조문 찾기"}
           </button>
         </form>
+        <RecentChips
+          items={recent}
+          onClear={clearRecent}
+          onPick={(v) => {
+            setQuery(v);
+            setTerms("");
+            run(v);
+          }}
+        />
         <div className="chips">
           <span className="label">예시</span>
           {EXAMPLES.map((ex) => (
@@ -138,11 +168,7 @@ export function SituationSearch() {
                   ))}
                 </div>
               )}
-              {results.status === "error" && (
-                <p className="notice" role="alert">
-                  {results.message}
-                </p>
-              )}
+              {results.status === "error" && <ErrorNotice message={results.message} onRetry={() => run(query, terms)} />}
               {results.status === "ok" && (
                 <>
                   <div className="list-head">
@@ -232,7 +258,7 @@ export function SituationSearch() {
           )}
           <div className="right" id="article">
             {selected ? (
-              <ArticleView key={JSON.stringify(selected)} target={selected} />
+              <ArticleView key={JSON.stringify(selected)} target={selected} actions={<ShareButton />} />
             ) : results.status === "loading" ? (
               <div className="panel">
                 <div className="skeleton" style={{ height: 220 }} />

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { formatDate } from "@/lib/client";
-import { readParams, useLaw, writeParams } from "@/lib/useLaw";
-import { Loaded, Tabs, DataView, Collapsible, SourceLink } from "@/components/ui";
+import { readParams, useLaw, writeParams, useRecent } from "@/lib/useLaw";
+import { Loaded, Tabs, DataView, Collapsible, SourceLink, RecentChips, ShareButton } from "@/components/ui";
 
 type OrdHit = {
   자치법규명: string;
@@ -23,7 +23,9 @@ export default function OrdinancesPage() {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState("");
   const [body, setBody] = useState(false);
-  const [asked, setAsked] = useState<{ q: string; kind: string; body: boolean } | null>(null);
+  const [sort, setSort] = useState("");
+  const [asked, setAsked] = useState<{ q: string; kind: string; body: boolean; sort: string } | null>(null);
+  const [recent, addRecent, clearRecent] = useRecent("ordinances");
   const [sel, setSel] = useState<{ mst: string; name: string } | null>(null);
   const [tab, setTab] = useState<Tab>("text");
 
@@ -34,20 +36,36 @@ export default function OrdinancesPage() {
     queueMicrotask(() => {
       if (query) {
         setQ(query);
-        setAsked({ q: query, kind: p.get("kind") ?? "", body: p.get("body") === "1" });
+        setSort(p.get("sort") ?? "");
+        setAsked({ q: query, kind: p.get("kind") ?? "", body: p.get("body") === "1", sort: p.get("sort") ?? "" });
       }
       if (mst) setSel({ mst, name: p.get("name") ?? "" });
     });
   }, []);
 
-  const args: Record<string, unknown> | null = asked ? { query: asked.q, display: 30, body_search: asked.body } : null;
+  const args: Record<string, unknown> | null = asked ? { query: asked.q, body_search: asked.body } : null;
   if (args && asked?.kind) args.kind = asked.kind;
-  const search = useLaw<OrdSearch>("search_ordinances", args);
+  if (args && asked?.sort) args.sort = asked.sort;
+
+  function run(next: { q: string; kind: string; body: boolean; sort: string }) {
+    if (!next.q.trim()) return;
+    const clean = { ...next, q: next.q.trim() };
+    setAsked(clean);
+    addRecent(clean.q);
+    writeParams({ q: clean.q, kind: clean.kind || undefined, body: clean.body ? "1" : undefined, sort: clean.sort || undefined });
+  }
 
   function choose(h: OrdHit) {
     setSel({ mst: h.자치법규일련번호, name: h.자치법규명 });
     setTab("text");
-    writeParams({ q: asked?.q, kind: asked?.kind || undefined, body: asked?.body ? "1" : undefined, mst: h.자치법규일련번호, name: h.자치법규명 });
+    writeParams({
+      q: asked?.q,
+      kind: asked?.kind || undefined,
+      body: asked?.body ? "1" : undefined,
+      sort: asked?.sort || undefined,
+      mst: h.자치법규일련번호,
+      name: h.자치법규명,
+    });
     setTimeout(() => document.getElementById("ord-detail")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
 
@@ -63,9 +81,7 @@ export default function OrdinancesPage() {
         role="search"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!q.trim()) return;
-          setAsked({ q: q.trim(), kind, body });
-          writeParams({ q: q.trim(), kind: kind || undefined, body: body ? "1" : undefined });
+          run({ q, kind, body, sort });
         }}
       >
         <label htmlFor="ord-q" className="sr-only">
@@ -86,45 +102,58 @@ export default function OrdinancesPage() {
       </form>
       <div className="chips">
         <label className="check">
-          <input type="checkbox" checked={body} onChange={(e) => setBody(e.target.checked)} /> 이름 대신 본문에서 찾기
-        </label>
-      </div>
-
-      {asked && (
-        <section style={{ marginTop: 28 }} aria-live="polite">
-          <Loaded state={search}>
-            {(r) => {
-              const hits = r.자치법규 ?? [];
-              if (hits.length === 0) return <p className="notice">찾은 조례가 없어요. 지자체 이름을 함께 넣어 보세요(예: 수원시 주차장).</p>;
-              return (
-                <>
-                  <div className="list-head">
-                    <h2>자치법규 {(r.전체건수 ?? hits.length).toLocaleString("ko-KR")}건</h2>
-                  </div>
-                  <div className="law-grid">
-                    {hits.map((h) => (
-                      <button key={h.자치법규일련번호} type="button" className="hit" aria-pressed={sel?.mst === h.자치법규일련번호} onClick={() => choose(h)}>
-                        <span className="law">
-                          {h.지자체} · {h.종류} {h.분야 ? `· ${h.분야}` : ""}
-                        </span>
-                        <span className="title" style={{ fontSize: 15 }}>{h.자치법규명}</span>
-                        <span className="excerpt">
-                          시행 {formatDate(h.시행일자)} {h.제개정구분 ? `· ${h.제개정구분}` : ""}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              );
+          <input
+            type="checkbox"
+            checked={body}
+            onChange={(e) => {
+              setBody(e.target.checked);
+              if (asked) run({ ...asked, body: e.target.checked });
             }}
-          </Loaded>
+          />{" "}
+          이름 대신 본문에서 찾기
+        </label>
+        <label htmlFor="ord-sort" className="label" style={{ marginLeft: 8 }}>
+          정렬
+        </label>
+        <select
+          id="ord-sort"
+          className="select boxed"
+          value={sort}
+          onChange={(e) => {
+            setSort(e.target.value);
+            if (asked) run({ ...asked, sort: e.target.value });
+          }}
+        >
+          <option value="">기본</option>
+          <option value="efdes">최근 시행순</option>
+          <option value="ddes">최근 공포순</option>
+          <option value="lasc">이름순</option>
+        </select>
+      </div>
+      <RecentChips
+        items={recent}
+        onClear={clearRecent}
+        onPick={(v) => {
+          setQ(v);
+          run({ q: v, kind, body, sort });
+        }}
+      />
+
+      {asked && args && (
+        <section style={{ marginTop: 28 }} aria-live="polite">
+          <PagedOrdinances key={JSON.stringify(args)} args={args} selected={sel?.mst} onChoose={choose} />
         </section>
       )}
 
       {sel && (
         <section id="ord-detail" className="panel" style={{ marginTop: 32, scrollMarginTop: 16 }} aria-label="자치법규 상세">
-          <p className="eyebrow" style={{ marginBottom: 4 }}>자치법규</p>
-          <h2 className="article-title" style={{ marginBottom: 14 }}>{sel.name || "선택한 조례"}</h2>
+          <div className="panel-head">
+            <div>
+              <p className="eyebrow" style={{ marginBottom: 4 }}>자치법규</p>
+              <h2 className="article-title" style={{ marginBottom: 14 }}>{sel.name || "선택한 조례"}</h2>
+            </div>
+            <ShareButton />
+          </div>
           <Tabs<Tab>
             label="자치법규 정보"
             value={tab}
@@ -426,5 +455,65 @@ function PairView({ d }: { d: PairResult }) {
       )}
       <SourceLink href={d.출처}>조례 원문</SourceLink>
     </div>
+  );
+}
+
+const ORD_PER_PAGE = 30;
+
+function PagedOrdinances({ args, selected, onChoose }: { args: Record<string, unknown>; selected?: string; onChoose: (h: OrdHit) => void }) {
+  const [pages, setPages] = useState(1);
+  const first = useLaw<OrdSearch>("search_ordinances", { ...args, display: ORD_PER_PAGE, page: 1 });
+  return (
+    <Loaded state={first}>
+      {(r) => {
+        const hits = r.자치법규 ?? [];
+        const total = r.전체건수 ?? hits.length;
+        if (hits.length === 0) return <p className="notice">찾은 조례가 없어요. 지자체 이름을 함께 넣어 보세요(예: 수원시 주차장).</p>;
+        return (
+          <>
+            <div className="list-head">
+              <h2>자치법규 {total.toLocaleString("ko-KR")}건</h2>
+              <span>{Math.min(pages * ORD_PER_PAGE, total)}건 표시</span>
+            </div>
+            <div className="law-grid">
+              <OrdRows hits={hits} selected={selected} onChoose={onChoose} />
+              {Array.from({ length: pages - 1 }, (_, i) => (
+                <OrdPage key={i + 2} args={args} page={i + 2} selected={selected} onChoose={onChoose} />
+              ))}
+            </div>
+            {pages * ORD_PER_PAGE < total && (
+              <div className="more-row">
+                <button type="button" className="btn-ghost" onClick={() => setPages((n) => n + 1)}>
+                  더 보기 ({(total - pages * ORD_PER_PAGE).toLocaleString("ko-KR")}건 남음)
+                </button>
+              </div>
+            )}
+          </>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+function OrdPage({ args, page, selected, onChoose }: { args: Record<string, unknown>; page: number; selected?: string; onChoose: (h: OrdHit) => void }) {
+  const state = useLaw<OrdSearch>("search_ordinances", { ...args, display: ORD_PER_PAGE, page });
+  return <Loaded state={state} height={90}>{(r) => <OrdRows hits={r.자치법규 ?? []} selected={selected} onChoose={onChoose} />}</Loaded>;
+}
+
+function OrdRows({ hits, selected, onChoose }: { hits: OrdHit[]; selected?: string; onChoose: (h: OrdHit) => void }) {
+  return (
+    <>
+      {hits.map((h) => (
+        <button key={h.자치법규일련번호} type="button" className="hit" aria-pressed={selected === h.자치법규일련번호} onClick={() => onChoose(h)}>
+          <span className="law">
+            {h.지자체} · {h.종류} {h.분야 ? `· ${h.분야}` : ""}
+          </span>
+          <span className="title" style={{ fontSize: 15 }}>{h.자치법규명}</span>
+          <span className="excerpt">
+            시행 {formatDate(h.시행일자)} {h.제개정구분 ? `· ${h.제개정구분}` : ""}
+          </span>
+        </button>
+      ))}
+    </>
   );
 }

@@ -36,35 +36,58 @@ type Precedent = {
 
 // 조문 화면용: 이 조문을 참조조문으로 든 판례 목록
 export function PrecedentList({ refLaw }: { refLaw: string }) {
-  const state = useLaw<PrecedentSearch>("search_precedent", { ref_law: refLaw, display: 20 });
-  const [open, setOpen] = useState<string | null>(null);
   return (
     <>
-      <p className="sub-lede">판결문의 참조조문에 「{refLaw}」가 적힌 판례예요. 최근 선고 순이 아닐 수 있어요.</p>
-      <Loaded state={state}>
-        {(r) => (
-          <PrecedentHits hits={r.결과 ?? []} total={r.총건수} open={open} onOpen={setOpen} />
-        )}
-      </Loaded>
+      <p className="sub-lede">판결문의 참조조문에 「{refLaw}」가 적힌 판례예요.</p>
+      <PagedPrecedents args={{ ref_law: refLaw }} />
     </>
   );
 }
 
-export function PrecedentHits({
-  hits,
-  total,
-  open,
-  onOpen,
-}: {
-  hits: PrecedentHit[];
-  total?: string;
-  open: string | null;
-  onOpen: (id: string | null) => void;
-}) {
-  if (hits.length === 0) return <p className="notice">찾은 판례가 없어요.</p>;
+const PER_PAGE = 20;
+
+// 검색 조건 하나에 대해 "더 보기"로 페이지를 이어 붙인다.
+export function PagedPrecedents({ args }: { args: Record<string, unknown> }) {
+  const [pages, setPages] = useState(1);
+  const [open, setOpen] = useState<string | null>(null);
+  const first = useLaw<PrecedentSearch>("search_precedent", { ...args, display: PER_PAGE, page: 1 });
   return (
-    <div className="hits">
-      {total && <p className="muted" style={{ margin: 0, fontSize: 13 }}>모두 {Number(total).toLocaleString("ko-KR")}건 중 {hits.length}건</p>}
+    <Loaded state={first}>
+      {(r) => {
+        const total = Number(r.총건수 ?? r.결과?.length ?? 0);
+        const hits = r.결과 ?? [];
+        if (hits.length === 0) return <p className="notice">조건에 맞는 판례가 없어요. 기간을 넓히거나 다른 말로 찾아보세요.</p>;
+        return (
+          <div className="hits">
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              모두 {total.toLocaleString("ko-KR")}건 · {Math.min(pages * PER_PAGE, total)}건 표시
+            </p>
+            <PrecedentRows hits={hits} open={open} onOpen={setOpen} />
+            {Array.from({ length: pages - 1 }, (_, i) => (
+              <PrecedentPage key={i + 2} args={args} page={i + 2} open={open} onOpen={setOpen} />
+            ))}
+            {pages * PER_PAGE < total && (
+              <div className="more-row">
+                <button type="button" className="btn-ghost" onClick={() => setPages((n) => n + 1)}>
+                  판례 더 보기 ({(total - pages * PER_PAGE).toLocaleString("ko-KR")}건 남음)
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      }}
+    </Loaded>
+  );
+}
+
+function PrecedentPage({ args, page, open, onOpen }: { args: Record<string, unknown>; page: number; open: string | null; onOpen: (id: string | null) => void }) {
+  const state = useLaw<PrecedentSearch>("search_precedent", { ...args, display: PER_PAGE, page });
+  return <Loaded state={state} height={120}>{(r) => <PrecedentRows hits={r.결과 ?? []} open={open} onOpen={onOpen} />}</Loaded>;
+}
+
+function PrecedentRows({ hits, open, onOpen }: { hits: PrecedentHit[]; open: string | null; onOpen: (id: string | null) => void }) {
+  return (
+    <>
       {hits.map((h) => (
         <div key={h.prec_id}>
           <button type="button" className="hit" aria-expanded={open === h.prec_id} onClick={() => onOpen(open === h.prec_id ? null : h.prec_id)}>
@@ -83,7 +106,7 @@ export function PrecedentHits({
           )}
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
@@ -152,7 +175,10 @@ export function PrecedentDetail({ precId, caseNo }: { precId?: string; caseNo?: 
                 )}
               </section>
             )}
-            <SourceLink href={p.출처}>국가법령정보센터 판례 원문</SourceLink>
+            <div className="actions">
+              <SourceLink href={p.출처}>국가법령정보센터 판례 원문</SourceLink>
+            </div>
+            {p.사건번호 && <CitedBy caseNo={p.사건번호} />}
           </div>
         );
       }}
@@ -162,4 +188,22 @@ export function PrecedentDetail({ precId, caseNo }: { precId?: string; caseNo?: 
 
 function clean(s: string) {
   return s.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").trim();
+}
+
+// 이 판례를 참조판례로 든 후속 판례
+function CitedBy({ caseNo }: { caseNo: string }) {
+  const [show, setShow] = useState(false);
+  const first = caseNo.split(/[,\s]/)[0];
+  return (
+    <section className="case-sec">
+      <button type="button" className="btn-ghost btn-outline" aria-expanded={show} onClick={() => setShow((v) => !v)}>
+        {show ? "후속 판례 접기" : "이 판례를 인용한 후속 판례 보기"}
+      </button>
+      {show && (
+        <div style={{ marginTop: 10 }}>
+          <PagedPrecedents args={{ cites: first }} />
+        </div>
+      )}
+    </section>
+  );
 }

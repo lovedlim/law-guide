@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
@@ -14,6 +15,22 @@ const LINKS = [
 
 export function SiteHeader() {
   const pathname = usePathname();
+
+  // "/" 키로 어느 화면에서든 검색창에 바로 들어간다.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      const box = document.querySelector<HTMLElement>("main .search input, main textarea");
+      if (!box) return;
+      e.preventDefault();
+      box.focus();
+      box.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <header className="site-header">
       <div className="inner">

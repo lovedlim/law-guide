@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { law, type TermResult } from "@/lib/client";
+import { readParams, useRecent, writeParams } from "@/lib/useLaw";
+import { ErrorNotice, RecentChips, ShareButton } from "@/components/ui";
 
 const EXAMPLES = ["전세금", "월세", "차임", "해고", "위자료"];
 
@@ -11,11 +13,20 @@ export default function TermsPage() {
   const [state, setState] = useState<
     { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; data: TermResult }
   >({ status: "idle" });
+  const [recent, addRecent, clearRecent] = useRecent("terms");
+
+  useEffect(() => {
+    const q = readParams().get("q")?.slice(0, 40);
+    if (q) queueMicrotask(() => void run(q));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function run(t: string) {
     const word = t.trim();
     if (!word) return;
     setTerm(word);
+    addRecent(word);
+    writeParams({ q: word });
     setState({ status: "loading" });
     try {
       const data = await law<TermResult>("explain_legal_term", { term: word });
@@ -54,6 +65,7 @@ export default function TermsPage() {
           {state.status === "loading" ? "찾는 중…" : "풀이 보기"}
         </button>
       </form>
+      <RecentChips items={recent} onClear={clearRecent} onPick={run} />
       <div className="chips">
         <span className="label">예시</span>
         {EXAMPLES.map((ex) => (
@@ -65,11 +77,7 @@ export default function TermsPage() {
 
       <div style={{ marginTop: 36, maxWidth: 860 }} aria-live="polite">
         {state.status === "loading" && <div className="skeleton" style={{ height: 200 }} />}
-        {state.status === "error" && (
-          <p className="notice" role="alert">
-            {state.message}
-          </p>
-        )}
+        {state.status === "error" && <ErrorNotice message={state.message} onRetry={() => run(term)} />}
         {state.status === "ok" && <TermCard data={state.data} onPick={run} />}
       </div>
     </main>
@@ -84,6 +92,9 @@ function TermCard({ data, onPick }: { data: TermResult; onPick: (t: string) => v
     <article className="panel">
       <div className="meta">
         <span className="law">{data.구분 ?? "용어"}</span>
+        <span className="meta-actions">
+          <ShareButton />
+        </span>
       </div>
       <h2 className="article-title">{data.입력}</h2>
 

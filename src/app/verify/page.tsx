@@ -1,7 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { law, type Citation, type VerifyResult } from "@/lib/client";
+import { ErrorNotice } from "@/components/ui";
+
+const MAX = 15000;
+
+// 답변 원문에서 각 인용이 어디 있는지 찾는다. 겹치지 않게 앞에서부터.
+function locate(text: string, items: Citation[]) {
+  const spans: { start: number; end: number; i: number }[] = [];
+  let from = 0;
+  items.forEach((c, i) => {
+    const candidates = [c.인용, c.인용.replace(/\s+/g, ""), c.인용.match(/제\d+조(의\d+)?/)?.[0]].filter(Boolean) as string[];
+    for (const needle of candidates) {
+      let at = text.indexOf(needle, from);
+      if (at < 0) at = text.indexOf(needle);
+      if (at >= 0 && !spans.some((s) => at < s.end && at + needle.length > s.start)) {
+        spans.push({ start: at, end: at + needle.length, i });
+        from = at + needle.length;
+        return;
+      }
+    }
+  });
+  return spans.sort((a, b) => a.start - b.start);
+}
 
 const SAMPLE =
   "부당해고를 당하면 근로기준법 제28조에 따라 해고일부터 90일 이내에 노동위원회에 구제신청을 할 수 있습니다. 또한 근로기준법 제26조에 따라 사용자는 30일 전에 해고를 예고해야 합니다.";
@@ -35,6 +57,7 @@ function bodyOf(c: Citation) {
 
 export default function VerifyPage() {
   const [text, setText] = useState("");
+  const [checked, setChecked] = useState("");
   const [state, setState] = useState<
     { status: "idle" } | { status: "loading" } | { status: "error"; message: string } | { status: "ok"; items: Citation[] }
   >({ status: "idle" });
@@ -42,6 +65,7 @@ export default function VerifyPage() {
   async function run() {
     if (!text.trim()) return;
     setState({ status: "loading" });
+    setChecked(text);
     try {
       const r = await law<VerifyResult>("verify_citations", { text });
       setState({ status: "ok", items: r.검증 ?? [] });
@@ -53,6 +77,19 @@ export default function VerifyPage() {
   const items = state.status === "ok" ? state.items : [];
   const verdicts = items.map(judge);
   const okCount = verdicts.filter((v) => v.tone === "ok").length;
+  const badCount = verdicts.filter((v) => v.tone === "bad").length;
+
+  function jump(i: number) {
+    const el = document.getElementById(`cite-${i}`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.classList.remove("flash");
+    void el.offsetWidth;
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), 1600);
+  }
+
+  const spans = state.status === "ok" ? locate(checked, items) : [];
 
   return (
     <main className="page">
@@ -75,16 +112,43 @@ export default function VerifyPage() {
             id="ans"
             value={text}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                run();
+              }
+            }}
             placeholder="AI 답변을 여기에 붙여 넣으세요. ‘근로기준법 제28조’처럼 법령명과 조 번호가 있어야 찾아요."
-            maxLength={15000}
+            maxLength={MAX}
+            aria-describedby="ans-count"
           />
+          <p id="ans-count" className="count">
+            {text.length.toLocaleString("ko-KR")} / {MAX.toLocaleString("ko-KR")}자
+          </p>
           <div className="row">
             <button className="btn" type="submit" disabled={state.status === "loading" || !text.trim()}>
               {state.status === "loading" ? "대조하는 중…" : "원문과 대조하기"}
             </button>
-            <button type="button" className="btn-ghost" onClick={() => setText(SAMPLE)}>
-              예시 넣기
-            </button>
+            {text ? (
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  setText("");
+                  setState({ status: "idle" });
+                  document.getElementById("ans")?.focus();
+                }}
+              >
+                지우기
+              </button>
+            ) : (
+              <button type="button" className="btn-ghost" onClick={() => setText(SAMPLE)}>
+                예시 넣기
+              </button>
+            )}
+            <span className="kbd-hint">
+              <kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>
+            </span>
           </div>
           <p className="hint">조 단위로 대조해요. 항·호까지 맞는지는 원문으로 한 번 더 확인하세요.</p>
         </form>
@@ -97,11 +161,7 @@ export default function VerifyPage() {
               <div className="skeleton" style={{ height: 180 }} />
             </div>
           )}
-          {state.status === "error" && (
-            <p className="notice" role="alert">
-              {state.message}
-            </p>
-          )}
+          {state.status === "error" && <ErrorNotice message={state.message} onRetry={run} />}
           {state.status === "ok" && items.length === 0 && (
             <p className="notice">
               답변에서 법 조항 인용을 찾지 못했어요. ‘형법 제250조’처럼 법령명과 조 번호가 함께 있어야 알아봐요.
@@ -120,14 +180,55 @@ export default function VerifyPage() {
                 </div>
                 <div className="stat warn">
                   <span>확인 필요</span>
-                  <strong>{items.length - okCount}건</strong>
+                  <strong>{items.length - okCount - badCount}건</strong>
+                </div>
+                <div className="stat bad">
+                  <span>없거나 삭제</span>
+                  <strong>{badCount}건</strong>
                 </div>
               </div>
+              {spans.length > 0 && (
+                <>
+                  <h2 className="sub-h">답변에서 짚은 곳</h2>
+                  <div className="answer-view">
+                    {spans.map((s, k) => {
+                      const prev = k === 0 ? 0 : spans[k - 1].end;
+                      return (
+                        <Fragment key={k}>
+                          {checked.slice(prev, s.start)}
+                          <mark
+                            className={verdicts[s.i].tone}
+                            role="button"
+                            tabIndex={0}
+                            title={`${verdicts[s.i].label} — 눌러서 원문 보기`}
+                            onClick={() => jump(s.i)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                jump(s.i);
+                              }
+                            }}
+                          >
+                            {checked.slice(s.start, s.end)}
+                          </mark>
+                        </Fragment>
+                      );
+                    })}
+                    {checked.slice(spans[spans.length - 1].end)}
+                  </div>
+                  <div className="legend-row" aria-hidden="true">
+                    <span className="ok">원문과 일치</span>
+                    <span className="warn">확인 필요</span>
+                    <span className="bad">없거나 삭제된 조문</span>
+                    <span className="plain">표시를 누르면 해당 원문으로 가요</span>
+                  </div>
+                </>
+              )}
               {items.map((c, i) => {
                 const v = verdicts[i];
                 const body = bodyOf(c);
                 return (
-                  <article key={`${c.인용}-${i}`} className={`cite ${v.tone === "ok" ? "" : v.tone}`}>
+                  <article key={`${c.인용}-${i}`} id={`cite-${i}`} className={`cite ${v.tone === "ok" ? "" : v.tone}`}>
                     <div className="head">
                       <h2>
                         {c.법령명_확인 ? c.인용.replace(/^.*?(제\d+조(의\d+)?)$/, `${c.법령명_확인} $1`) : c.인용}{" "}

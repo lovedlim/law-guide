@@ -262,3 +262,52 @@ h1.display { margin: 0 0 12px; font-family: var(--serif); font-weight: 900; font
 .verdict p { margin: 0; flex: 1 1 280px; font-size: 14px; }
 .ord-article h3 { margin: 0 0 4px; font-family: var(--sans); font-size: 15px; }
 .ord-article + .ord-article { margin-top: 14px; }
+
+/* ---------- 날짜 고르기·최근 검색·더 보기 ---------- */
+.date-quick { border: 0; margin: 0; padding: 0; min-width: 0; }
+.date-quick legend { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 8px; padding: 0; }
+.date-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.date-chips .chip { min-height: 36px; }
+.date-custom { margin-top: 8px; }
+.date-custom input { min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
+.date-chosen { margin: 8px 0 0; font-size: 13px; color: var(--accent); font-weight: 600; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 16px 28px; margin-top: 14px; align-items: flex-start; }
+.recent .chip { background: transparent; }
+.link-btn { border: 0; background: none; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; padding: 4px; }
+.more-row { display: flex; justify-content: center; margin-top: 14px; }
+.panel-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start; justify-content: space-between; }
+.recover { margin-top: 10px; }
+/* AI 답변 하이라이트 */
+.answer-view { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; font-size: 15px; line-height: 1.85; white-space: pre-wrap; margin-bottom: 14px; }
+.answer-view mark { border-radius: 4px; padding: 1px 3px; cursor: pointer; color: inherit; }
+.answer-view mark.ok { background: var(--ok-bg); box-shadow: inset 0 -2px 0 var(--ok); }
+.answer-view mark.warn { background: var(--warn-bg); box-shadow: inset 0 -2px 0 var(--warn); }
+.answer-view mark.bad { background: var(--bad-bg); box-shadow: inset 0 -2px 0 var(--bad); }
+.legend-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); margin: -6px 0 14px; }
+.legend-row span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.legend-row .ok::before { background: var(--ok); }
+.legend-row .warn::before { background: var(--warn); }
+.legend-row .bad::before { background: var(--bad); }
+.cite:target, .cite.flash { outline: 3px solid var(--accent); outline-offset: 2px; }
+.select.boxed { border: 1px solid var(--line); border-radius: 8px; min-height: 36px; background: var(--card); }
+
+/* UX 다듬기 */
+.legend-row .plain::before { display: none; }
+.error-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.panel .meta .meta-actions { margin-left: auto; }
+.panel .meta .meta-actions .btn-ghost { min-height: 32px; font-size: 13px; }
+.verify-form .count { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-align: right; }
+.kbd-hint { font-size: 12px; color: var(--muted); margin-left: auto; }
+kbd { font-family: var(--sans); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--card); }
+.stat.bad strong { color: var(--bad); }
+.cite.bad { border: 1.5px solid var(--bad); }
+.sub-h { font-size: 14px; margin: 4px 0 8px; color: var(--ink-2); }
+:where(button, a, [role="button"], input, select, textarea):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .site-header .inner { gap: 8px; padding: 10px 16px 0; }
+  .nav { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px; padding: 0 16px 10px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav a { white-space: nowrap; flex: 0 0 auto; }
+  .source-tag { display: none; }
+  .kbd-hint { display: none; }
+}

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatDate } from "@/lib/client";
 import { useLaw } from "@/lib/useLaw";
-import { Loaded, Tabs, Collapsible, SourceLink, VersionLine, DataView, Pre } from "@/components/ui";
+import { Loaded, Tabs, Collapsible, SourceLink, VersionLine, DataView, Pre, ShareButton } from "@/components/ui";
 import { ArticleView, type ArticleRef } from "@/components/ArticleView";
 import { VersionCompare } from "@/components/VersionCompare";
 
@@ -35,8 +35,13 @@ export function LawDetail({
   const lawKey = { law_name: name };
   return (
     <section className="panel" aria-label={`${name} 상세`}>
-      <p className="eyebrow" style={{ marginBottom: 4 }}>법령</p>
-      <h2 className="article-title" style={{ marginBottom: 14 }}>{name}</h2>
+      <div className="panel-head">
+        <div>
+          <p className="eyebrow" style={{ marginBottom: 4 }}>법령</p>
+          <h2 className="article-title" style={{ marginBottom: 14 }}>{name}</h2>
+        </div>
+        <ShareButton />
+      </div>
       <Tabs<LawTab> label="법령 정보" value={tab} onChange={onTab} tabs={TABS} />
       <div className="tab-body">
         {tab === "info" && <LawInfo lawKey={lawKey} />}

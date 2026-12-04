@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatDate } from "@/lib/client";
 import { useLaw } from "@/lib/useLaw";
-import { Loaded, Collapsible, SourceLink, VersionLine, DataView } from "@/components/ui";
+import { Loaded, Collapsible, SourceLink, VersionLine, DataView, DateQuick } from "@/components/ui";
 
 type Version = { 시행일자?: string; 공포일자?: string; 제개정구분?: string };
 type Change = { 구분?: string; 조문?: string; 구?: string; 신?: string; [k: string]: unknown };
@@ -24,32 +24,31 @@ type CompareResult = {
 // 한 번의 개정(직전 판과 비교) 또는 두 시점 비교. no가 있으면 그 조만.
 export function VersionCompare({ lawKey, no }: { lawKey: Record<string, unknown>; no?: string }) {
   const [from, setFrom] = useState("");
-  const [asked, setAsked] = useState<string>("");
   const args: Record<string, unknown> = { ...lawKey };
   if (no) args.no = no;
-  if (asked) args.from_date = asked;
+  if (from) args.from_date = from;
   const state = useLaw<CompareResult>("compare_law_versions", args);
 
   return (
     <>
       <p className="sub-lede">
-        {asked
-          ? `${formatDate(asked)}과 오늘 사이에 ${no ? "이 조문이" : "이 법이"} 어떻게 바뀌었는지 보여 드려요.`
+        {from
+          ? `${formatDate(from)}과 오늘 사이에 ${no ? "이 조문이" : "이 법이"} 어떻게 바뀌었는지 보여 드려요.`
           : `가장 최근 개정에서 ${no ? "이 조문이" : "무엇이"} 바뀌었는지 보여 드려요(신구조문대비).`}
       </p>
-      <form
-        className="inline-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setAsked(from.replace(/-/g, ""));
-        }}
-      >
-        <label htmlFor="cmp-from">비교 시작일 (선택)</label>
-        <input id="cmp-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-        <button type="submit" className="btn-ghost btn-outline">
-          {from ? "그날과 비교" : "최근 개정 보기"}
-        </button>
-      </form>
+      <DateQuick
+        id="cmp-from"
+        label="무엇과 비교할까요?"
+        value={from}
+        onChange={setFrom}
+        allowEmpty
+        emptyLabel="직전 개정과"
+        presets={[
+          { label: "1년 전과", years: 1 },
+          { label: "3년 전과", years: 3 },
+          { label: "5년 전과", years: 5 },
+        ]}
+      />
       <div style={{ marginTop: 14 }}>
         <Loaded state={state}>
           {(r) => {
@@ -137,6 +136,7 @@ function humanReason(r: CompareResult) {
       return "법제처 MCP에 이 법의 이전 판 이력이 아직 없어서 비교할 수 없어요.";
     return r.대비_없음_사유.replace(/다$/, "어요.").replace(/없다/, "없어요");
   }
-  if (r.결과 === "시작일에 시행 전") return "고른 날짜에는 MCP가 가진 이력의 판이 아직 시행되지 않았어요. 더 최근 날짜로 비교해 보세요.";
+  if (r.결과 === "시작일에 시행 전")
+    return `고른 날짜에 시행 중이던 판은 아직 법제처 MCP에 없어요. 가장 이른 판은 ${formatDate(r.끝_시점?.시행본?.시행일자)} 시행본이라, 그 전과는 비교할 수 없어요.`;
   return r.결과 ?? "비교할 내용이 없어요.";
 }

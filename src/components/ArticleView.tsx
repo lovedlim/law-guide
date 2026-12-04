@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { formatDate, type Article } from "@/lib/client";
 import { useLaw } from "@/lib/useLaw";
-import { Loaded, Tabs, Collapsible, SourceLink, DataView, VersionLine } from "@/components/ui";
+import { Loaded, Tabs, Collapsible, SourceLink, DataView, VersionLine, DateQuick } from "@/components/ui";
 import { PrecedentList } from "@/components/Precedents";
 import { VersionCompare } from "@/components/VersionCompare";
 
@@ -28,7 +28,7 @@ type PenaltyResult = {
 
 type Upcoming = { 결과?: string; 시행예정?: { 시행일자: string; 제개정구분?: string }[] };
 
-export function ArticleView({ target }: { target: ArticleRef }) {
+export function ArticleView({ target, actions }: { target: ArticleRef; actions?: ReactNode }) {
   const [tab, setTab] = useState<TabKey>("text");
 
   const articleArgs: Record<string, unknown> = { no: target.no };
@@ -62,6 +62,7 @@ export function ArticleView({ target }: { target: ArticleRef }) {
                   {formatDate(upcomingList[0].시행일자)}부터 바뀌는 개정 있음
                 </span>
               )}
+              {actions && <span className="meta-actions">{actions}</span>}
             </div>
             <h2 className="article-title">
               {a.조문}
@@ -236,33 +237,44 @@ type AsOfResult = {
 
 function AsOf({ lawKey, no }: { lawKey: Record<string, unknown>; no: string }) {
   const [date, setDate] = useState("");
-  const [asked, setAsked] = useState<string | null>(null);
-  const state = useLaw<AsOfResult>("get_law_as_of_date", asked ? { ...lawKey, no, date: asked } : null);
+  const state = useLaw<AsOfResult>("get_law_as_of_date", date ? { ...lawKey, no, date } : null);
   return (
     <>
-      <p className="sub-lede">사건·계약 당시에 시행 중이던 조문을 찾아요(행위시법).</p>
-      <form
-        className="inline-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (date) setAsked(date.replace(/-/g, ""));
-        }}
-      >
-        <label htmlFor="asof-date">기준일</label>
-        <input id="asof-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-        <button type="submit" className="btn-ghost btn-outline">
-          그날의 조문 보기
-        </button>
-      </form>
+      <p className="sub-lede">사건·계약 당시에 시행 중이던 조문을 찾아요(행위시법). 날짜를 고르면 바로 보여 드려요.</p>
+      <DateQuick
+        id="asof-date"
+        label="언제 기준으로 볼까요?"
+        value={date}
+        onChange={setDate}
+        presets={[
+          { label: "오늘" },
+          { label: "6개월 전", months: 6 },
+          { label: "1년 전", years: 1 },
+          { label: "3년 전", years: 3 },
+          { label: "5년 전", years: 5 },
+        ]}
+      />
       <div style={{ marginTop: 14 }}>
+        {!date && <div className="placeholder">위에서 날짜를 고르세요.</div>}
         <Loaded state={state}>
           {(r) =>
             r.결과 === "시행 전" ? (
-              <p className="notice">
-                {formatDate(r.기준일)}에는 이 판이 아직 시행되지 않았어요. 법제처 MCP가 가진 이력은{" "}
-                {formatDate(r.최초_시행본?.시행일자)} 시행본부터예요. 그 전 조문은 국가법령정보센터의 연혁 법령에서 확인하세요.{" "}
-                <SourceLink href={r.출처}>연혁 보기</SourceLink>
-              </p>
+              <div className="notice">
+                {formatDate(r.기준일)}에 시행 중이던 판은 아직 법제처 MCP에 없어요. 조회할 수 있는 가장 이른 판은{" "}
+                <strong>{formatDate(r.최초_시행본?.시행일자)}</strong> 시행본이에요.
+                <div className="actions recover">
+                  {r.최초_시행본?.시행일자 && (
+                    <button type="button" className="btn-ghost btn-outline" onClick={() => setDate(r.최초_시행본!.시행일자!)}>
+                      {formatDate(r.최초_시행본.시행일자)} 기준으로 보기
+                    </button>
+                  )}
+                  {r.출처 && (
+                    <a className="btn-ghost" href={r.출처} target="_blank" rel="noreferrer">
+                      국가법령정보센터 연혁에서 찾기
+                    </a>
+                  )}
+                </div>
+              </div>
             ) : r.조문_원문 ? (
               <>
                 <dl className="facts">
