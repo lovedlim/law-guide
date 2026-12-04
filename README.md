@@ -4,7 +4,7 @@
 
 법제처가 2026년 11월 30일 공개한 [국가법령정보센터 MCP](https://open.law.go.kr/LSO/mcp/mcpConnectGuide.do)(`https://www.law.go.kr/lawmcp`)를 데이터 원천으로 씁니다. 인증키도, AI API 키도 필요 없습니다.
 
-**바로 써 보기 → https://law-guide-flax.vercel.app**
+**바로 써 보기 → https://law.sideonai.com**
 
 > 관련 보도자료: [방대한 법령정보, 인공지능(AI)이 직접 찾아 쓴다](https://www.moleg.go.kr/board.es?mid=a10501000000&bid=0048&list_no=160937&act=view) (법제처, 2026. 11. 30.)
 
